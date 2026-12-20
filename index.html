@@ -7,7 +7,6 @@
 <title>3depth</title>
 
 <style>
-/*#BLOC:css*/
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b1020;color:#e8ecf5;font-family:system-ui,sans-serif;overflow:hidden}
 #app{display:flex;flex-direction:column;height:100%}
@@ -17,7 +16,7 @@ header h1{font-size:17px;margin:0}
 #scene{flex:1;position:relative;min-height:0;touch-action:none}
 #scene canvas{display:block;width:100%;height:100%}
 #vide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;opacity:.6;font-size:14px;pointer-events:none}
-#apercu{position:absolute;top:8px;right:8px;width:96px;border:1px solid #243056;border-radius:8px;display:none}
+#scene #apercu{position:absolute;top:8px;right:8px;width:96px;height:auto;border:1px solid #243056;border-radius:8px;display:none;pointer-events:none}
 #obst{display:flex;gap:6px;padding:8px 10px;background:#121a33}
 .zone{flex:1;text-align:center;padding:8px 4px;border-radius:8px;background:#1b2547;font-size:12px}
 .zone b{display:block;font-size:13px;margin-top:2px}
@@ -30,7 +29,13 @@ header h1{font-size:17px;margin:0}
 .btn:disabled{opacity:.45}
 #prog{height:3px;background:#243056}
 #prog i{display:block;height:100%;width:0;background:#3b82f6;transition:width .2s}
-/*#FIN:css*/
+#dbgBtn{position:fixed;top:56px;left:8px;z-index:9999;width:36px;height:36px;border:0;border-radius:50%;background:rgba(36,48,86,.9);color:#fff;font-size:17px;padding:0}
+#dbgBtn.err{background:#991b1b}
+#dbgPanel{position:fixed;left:0;right:0;top:50px;bottom:0;z-index:9998;background:rgba(5,8,18,.97);display:none;flex-direction:column}
+#dbgPanel.open{display:flex}
+#dbgBar{display:flex;gap:6px;padding:8px}
+#dbgBar button{flex:1;padding:10px;border:0;border-radius:8px;background:#243056;color:#fff;font-size:13px}
+#dbgLog{flex:1;margin:0;padding:8px;overflow:auto;font:11px/1.45 monospace;color:#cbd5e1;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
 </style>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <meta property="og:title" content="3depth">
@@ -65,7 +70,6 @@ header h1{font-size:17px;margin:0}
 </head>
 <body>
 
-<!--#BLOC:html-->
 <div id="app">
   <header>
     <h1>Depth 3D</h1>
@@ -88,24 +92,95 @@ header h1{font-size:17px;margin:0}
     <button class="btn sec" id="btnReset">Vue</button>
   </div>
 </div>
-<!--#FIN:html-->
+<button id="dbgBtn" type="button">🐞</button>
+<div id="dbgPanel">
+  <div id="dbgBar">
+    <button type="button" id="dbgCopy">Copier</button>
+    <button type="button" id="dbgClear">Vider</button>
+    <button type="button" id="dbgClose">Fermer</button>
+  </div>
+  <pre id="dbgLog"></pre>
+</div>
+<script>
+(function () {
+  var lignes = [];
+  var btn = document.getElementById('dbgBtn');
+  var panel = document.getElementById('dbgPanel');
+  var log = document.getElementById('dbgLog');
+
+  function texte(v) {
+    if (v instanceof Error) return v.name + ': ' + v.message + (v.stack ? '\n' + v.stack : '');
+    if (typeof v === 'object' && v !== null) {
+      try { return JSON.stringify(v); } catch (e) { return String(v); }
+    }
+    return String(v);
+  }
+
+  function ajouter(niveau, args) {
+    var h = new Date().toTimeString().slice(0, 8);
+    var msg = Array.prototype.map.call(args, texte).join(' ');
+    lignes.push('[' + h + '] ' + niveau.toUpperCase() + ' ' + msg);
+    if (lignes.length > 300) lignes.shift();
+    log.textContent = lignes.join('\n');
+    log.scrollTop = log.scrollHeight;
+    if (niveau === 'error') btn.classList.add('err');
+  }
+
+  ['log', 'info', 'warn', 'error'].forEach(function (niveau) {
+    var original = console[niveau];
+    console[niveau] = function () {
+      ajouter(niveau, arguments);
+      original.apply(console, arguments);
+    };
+  });
+
+  window.addEventListener('error', function (e) {
+    ajouter('error', [e.message + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : '')]);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    ajouter('error', ['Promesse rejetée : ' + texte(e.reason)]);
+  });
+
+  btn.addEventListener('click', function () {
+    panel.classList.toggle('open');
+    btn.classList.remove('err');
+  });
+  document.getElementById('dbgClose').addEventListener('click', function () {
+    panel.classList.remove('open');
+  });
+  document.getElementById('dbgClear').addEventListener('click', function () {
+    lignes = [];
+    log.textContent = '';
+  });
+  document.getElementById('dbgCopy').addEventListener('click', function () {
+    var t = lignes.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).catch(function () {});
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+  });
+
+  ajouter('info', ['Console prête - ' + navigator.userAgent]);
+})();
+</script>
 
 <script type="module">
-/*#BLOC:imports*/
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
-/*#FIN:imports*/
 
-/*#BLOC:config*/
 const MODELE = 'onnx-community/depth-anything-v2-small';
 const GRILLE_L = 180;          // nombre de points en largeur du nuage
 const SEUIL_ATTENTION = 0.55;  // proximité relative (0 = loin, 1 = très proche)
 const SEUIL_DANGER = 0.75;
 const $ = id => document.getElementById(id);
 let estimateur = null;
-/*#FIN:config*/
 
-/*#BLOC:scene3d*/
 const conteneur = $('scene');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -137,9 +212,7 @@ function reinitialiserVue() {
   camera.position.set(0, 0, 7);
 }
 $('btnReset').onclick = reinitialiserVue;
-/*#FIN:scene3d*/
 
-/*#BLOC:gestes*/
 // 1 doigt = tourner, 2 doigts = zoom
 const pointeurs = new Map();
 let distPrec = 0;
@@ -166,9 +239,7 @@ zone.addEventListener('pointermove', e => {
 zone.addEventListener('wheel', e => {
   camera.position.z = Math.max(1.5, Math.min(20, camera.position.z + e.deltaY * 0.005));
 });
-/*#FIN:gestes*/
 
-/*#BLOC:modele*/
 async function chargerModele() {
   if (estimateur) return estimateur;
   $('etat').textContent = 'Chargement du modèle...';
@@ -187,9 +258,7 @@ async function chargerModele() {
   $('etat').textContent = 'Modèle prêt';
   return estimateur;
 }
-/*#FIN:modele*/
 
-/*#BLOC:nuage*/
 // proximites : tableau [gh][gl] de 0 (loin) a 1 (proche) ; couleurs : RGB de la photo
 function construireNuage(proximites, couleurs, gl, gh) {
   if (nuage) { groupe.remove(nuage); nuage.geometry.dispose(); nuage.material.dispose(); }
@@ -220,9 +289,7 @@ function construireNuage(proximites, couleurs, gl, gh) {
   reinitialiserVue();
   $('vide').style.display = 'none';
 }
-/*#FIN:nuage*/
 
-/*#BLOC:obstacles*/
 function percentile90(tab) {
   const t = Float32Array.from(tab).sort();
   return t[Math.floor(t.length * 0.9)];
@@ -244,9 +311,7 @@ function analyserObstacles(prox, gl, gh) {
     el.innerHTML = nom + '<b>' + txt + ' (' + Math.round(v * 100) + ')</b>';
   }
 }
-/*#FIN:obstacles*/
 
-/*#BLOC:traitement*/
 function chargerImage(url) {
   return new Promise((ok, ko) => {
     const img = new Image();
@@ -307,7 +372,6 @@ $('fichier').addEventListener('change', e => {
   const f = e.target.files[0];
   if (f) traiterPhoto(f);
 });
-/*#FIN:traitement*/
 </script>
 <!-- mastercode:modules:start -->
 <script>
