@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1b2126">
+<title>3depth</title>
+
+<style>
+/*#BLOC:css*/
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1020;color:#e8ecf5;font-family:system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+header{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;background:#121a33;border-bottom:1px solid #243056}
+header h1{font-size:17px;margin:0}
+#etat{font-size:12px;opacity:.75}
+#scene{flex:1;position:relative;min-height:0;touch-action:none}
+#scene canvas{display:block;width:100%;height:100%}
+#vide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;opacity:.6;font-size:14px;pointer-events:none}
+#apercu{position:absolute;top:8px;right:8px;width:96px;border:1px solid #243056;border-radius:8px;display:none}
+#obst{display:flex;gap:6px;padding:8px 10px;background:#121a33}
+.zone{flex:1;text-align:center;padding:8px 4px;border-radius:8px;background:#1b2547;font-size:12px}
+.zone b{display:block;font-size:13px;margin-top:2px}
+.zone.libre{background:#14532d}
+.zone.attention{background:#854d0e}
+.zone.danger{background:#991b1b}
+#barre{padding:10px;display:flex;gap:8px;background:#0b1020}
+.btn{flex:1;padding:14px;border:0;border-radius:12px;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;text-align:center}
+.btn.sec{background:#243056}
+.btn:disabled{opacity:.45}
+#prog{height:3px;background:#243056}
+#prog i{display:block;height:100%;width:0;background:#3b82f6;transition:width .2s}
+/*#FIN:css*/
+</style>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<meta property="og:title" content="3depth">
+<meta name="twitter:title" content="3depth">
+<meta name="application-name" content="3depth">
+<meta name="apple-mobile-web-app-title" content="3depth">
+<meta name="description" content="3d">
+<meta property="og:description" content="3d">
+<meta name="twitter:description" content="3d">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon.png">
+<meta property="og:image" content="https://mekeirish.github.io/3depth/icon.png">
+<meta name="twitter:image" content="https://mekeirish.github.io/3depth/icon.png">
+<meta name="twitter:card" content="summary">
+<meta property="og:url" content="https://mekeirish.github.io/3depth/">
+<link rel="manifest" href="./manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="./splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./splash-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="./splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="./splash-640x1136.png">
+</head>
+<body>
+
+<!--#BLOC:html-->
+<div id="app">
+  <header>
+    <h1>Depth 3D</h1>
+    <span id="etat">Modèle non chargé</span>
+  </header>
+  <div id="prog"><i id="progbar"></i></div>
+  <div id="scene">
+    <div id="vide">Prends une photo : l'IA estime la distance de chaque point et reconstruit la scène en 3D.<br><br>La photo n'est ni enregistrée ni envoyée.</div>
+    <canvas id="apercu"></canvas>
+  </div>
+  <div id="obst">
+    <div class="zone" id="zG">Gauche<b>-</b></div>
+    <div class="zone" id="zC">Centre<b>-</b></div>
+    <div class="zone" id="zD">Droite<b>-</b></div>
+  </div>
+  <div id="barre">
+    <label class="btn" id="btnPhoto">Prendre une photo
+      <input type="file" id="fichier" accept="image/*" capture="environment" hidden>
+    </label>
+    <button class="btn sec" id="btnReset">Vue</button>
+  </div>
+</div>
+<!--#FIN:html-->
+
+<script type="module">
+/*#BLOC:imports*/
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
+/*#FIN:imports*/
+
+/*#BLOC:config*/
+const MODELE = 'onnx-community/depth-anything-v2-small';
+const GRILLE_L = 180;          // nombre de points en largeur du nuage
+const SEUIL_ATTENTION = 0.55;  // proximité relative (0 = loin, 1 = très proche)
+const SEUIL_DANGER = 0.75;
+const $ = id => document.getElementById(id);
+let estimateur = null;
+/*#FIN:config*/
+
+/*#BLOC:scene3d*/
+const conteneur = $('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+conteneur.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1020);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
+camera.position.set(0, 0, 7);
+const groupe = new THREE.Group();
+scene.add(groupe);
+let nuage = null;
+
+function redimensionner() {
+  const w = conteneur.clientWidth, h = conteneur.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', redimensionner);
+redimensionner();
+
+(function boucle() {
+  requestAnimationFrame(boucle);
+  renderer.render(scene, camera);
+})();
+
+function reinitialiserVue() {
+  groupe.rotation.set(0, 0, 0);
+  camera.position.set(0, 0, 7);
+}
+$('btnReset').onclick = reinitialiserVue;
+/*#FIN:scene3d*/
+
+/*#BLOC:gestes*/
+// 1 doigt = tourner, 2 doigts = zoom
+const pointeurs = new Map();
+let distPrec = 0;
+const zone = renderer.domElement;
+zone.addEventListener('pointerdown', e => { zone.setPointerCapture(e.pointerId); pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY }); distPrec = 0; });
+zone.addEventListener('pointerup', e => pointeurs.delete(e.pointerId));
+zone.addEventListener('pointercancel', e => pointeurs.delete(e.pointerId));
+zone.addEventListener('pointermove', e => {
+  const p = pointeurs.get(e.pointerId);
+  if (!p) return;
+  if (pointeurs.size === 1) {
+    groupe.rotation.y += (e.clientX - p.x) * 0.008;
+    groupe.rotation.x += (e.clientY - p.y) * 0.008;
+    groupe.rotation.x = Math.max(-1.4, Math.min(1.4, groupe.rotation.x));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointeurs.size === 2) {
+    const [a, b] = [...pointeurs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (distPrec) camera.position.z = Math.max(1.5, Math.min(20, camera.position.z - (d - distPrec) * 0.02));
+    distPrec = d;
+  }
+});
+zone.addEventListener('wheel', e => {
+  camera.position.z = Math.max(1.5, Math.min(20, camera.position.z + e.deltaY * 0.005));
+});
+/*#FIN:gestes*/
+
+/*#BLOC:modele*/
+async function chargerModele() {
+  if (estimateur) return estimateur;
+  $('etat').textContent = 'Chargement du modèle...';
+  const suivi = d => {
+    if (d.status === 'progress' && d.progress != null) {
+      $('progbar').style.width = d.progress.toFixed(0) + '%';
+    }
+  };
+  try {
+    if (!navigator.gpu) throw new Error('pas de WebGPU');
+    estimateur = await pipeline('depth-estimation', MODELE, { device: 'webgpu', progress_callback: suivi });
+  } catch (e) {
+    estimateur = await pipeline('depth-estimation', MODELE, { device: 'wasm', progress_callback: suivi });
+  }
+  $('progbar').style.width = '0';
+  $('etat').textContent = 'Modèle prêt';
+  return estimateur;
+}
+/*#FIN:modele*/
+
+/*#BLOC:nuage*/
+// proximites : tableau [gh][gl] de 0 (loin) a 1 (proche) ; couleurs : RGB de la photo
+function construireNuage(proximites, couleurs, gl, gh) {
+  if (nuage) { groupe.remove(nuage); nuage.geometry.dispose(); nuage.material.dispose(); }
+  const n = gl * gh;
+  const pos = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  const asp = gl / gh;
+  for (let gy = 0; gy < gh; gy++) {
+    for (let gx = 0; gx < gl; gx++) {
+      const i = gy * gl + gx;
+      const c = proximites[i];
+      const z = 1 / (0.15 + c * 1.85);          // distance relative : proche ~0.5, loin ~6.7
+      pos[i * 3]     = (gx / gl - 0.5) * z * 1.1 * asp;
+      pos[i * 3 + 1] = -(gy / gh - 0.5) * z * 1.1;
+      pos[i * 3 + 2] = -z;
+      col[i * 3]     = couleurs[i * 4] / 255;
+      col[i * 3 + 1] = couleurs[i * 4 + 1] / 255;
+      col[i * 3 + 2] = couleurs[i * 4 + 2] / 255;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.center();
+  const mat = new THREE.PointsMaterial({ size: 0.07, vertexColors: true, sizeAttenuation: true });
+  nuage = new THREE.Points(geo, mat);
+  groupe.add(nuage);
+  reinitialiserVue();
+  $('vide').style.display = 'none';
+}
+/*#FIN:nuage*/
+
+/*#BLOC:obstacles*/
+function percentile90(tab) {
+  const t = Float32Array.from(tab).sort();
+  return t[Math.floor(t.length * 0.9)];
+}
+function analyserObstacles(prox, gl, gh) {
+  // bande centrale de l'image (30% a 85% de la hauteur), 3 colonnes
+  const y0 = Math.floor(gh * 0.30), y1 = Math.floor(gh * 0.85);
+  const zones = [['zG', 0, gl / 3], ['zC', gl / 3, 2 * gl / 3], ['zD', 2 * gl / 3, gl]];
+  for (const [id, x0, x1] of zones) {
+    const vals = [];
+    for (let y = y0; y < y1; y++) for (let x = Math.floor(x0); x < Math.floor(x1); x++) vals.push(prox[y * gl + x]);
+    const v = percentile90(vals);
+    const el = $(id);
+    const nom = el.firstChild.textContent;
+    let etat = 'libre', txt = 'Libre';
+    if (v > SEUIL_DANGER) { etat = 'danger'; txt = 'OBSTACLE'; }
+    else if (v > SEUIL_ATTENTION) { etat = 'attention'; txt = 'Attention'; }
+    el.className = 'zone ' + etat;
+    el.innerHTML = nom + '<b>' + txt + ' (' + Math.round(v * 100) + ')</b>';
+  }
+}
+/*#FIN:obstacles*/
+
+/*#BLOC:traitement*/
+function chargerImage(url) {
+  return new Promise((ok, ko) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => ko(new Error('Image illisible'));
+    img.src = url;
+  });
+}
+
+async function traiterPhoto(fichier) {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const modele = await chargerModele();
+    $('etat').textContent = 'Analyse en cours...';
+    const img = await chargerImage(url);
+
+    // grille de points en gardant le format de la photo
+    const gl = GRILLE_L;
+    const gh = Math.round(gl * img.naturalHeight / img.naturalWidth);
+    const cv = document.createElement('canvas');
+    cv.width = gl; cv.height = gh;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, gl, gh);
+    const couleurs = ctx.getImageData(0, 0, gl, gh).data;
+
+    // petit apercu de la photo (non sauvegarde)
+    const ap = $('apercu');
+    ap.width = gl; ap.height = gh;
+    ap.getContext('2d').drawImage(cv, 0, 0);
+    ap.style.display = 'block';
+
+    // estimation de profondeur
+    const sortie = await modele(url);
+    const d = sortie.depth;                      // image en niveaux de gris, plus clair = plus proche
+    const dl = d.width, dh = d.height, canaux = d.channels || 1;
+    const prox = new Float32Array(gl * gh);
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gl; x++) {
+        const sx = Math.min(dl - 1, Math.floor((x + 0.5) / gl * dl));
+        const sy = Math.min(dh - 1, Math.floor((y + 0.5) / gh * dh));
+        prox[y * gl + x] = d.data[(sy * dl + sx) * canaux] / 255;
+      }
+    }
+
+    construireNuage(prox, couleurs, gl, gh);
+    analyserObstacles(prox, gl, gh);
+    $('etat').textContent = 'Terminé';
+  } catch (err) {
+    $('etat').textContent = 'Erreur : ' + err.message;
+    console.error(err);
+  } finally {
+    URL.revokeObjectURL(url);                    // la photo disparait de la memoire
+    $('fichier').value = '';
+  }
+}
+
+$('fichier').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) traiterPhoto(f);
+});
+/*#FIN:traitement*/
+</script>
+<!-- mastercode:modules:start -->
+<script>
+if ('serviceWorker' in navigator) {
+window.addEventListener('load',()=>{
+navigator.serviceWorker.register('./sw.js').catch(err=>console.error(err));
+});
+}
+</script>
+
+<style id="mastercode-signature-style">
+#mastercode-signature{
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:calc(3px + env(safe-area-inset-bottom, 0px));
+  z-index:2147482000;
+  text-align:center;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:10px;
+  font-weight:500;
+  letter-spacing:.06em;
+  color:rgba(148,163,184,.55);
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+</style>
+<div id="mastercode-signature">Made by Laiche Brahim</div>
+    
+
+<style id="mastercode-native-style">
+html{
+  touch-action:manipulation;
+  overscroll-behavior:none;
+}
+body{
+  overscroll-behavior:none;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+input,textarea,[contenteditable="true"]{
+  -webkit-user-select:text;
+  user-select:text;
+}
+</style>
+<script>
+(function(){
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, { passive:false });
+  document.addEventListener('contextmenu', function(e){
+    var t = e.target;
+    if(t && t.closest && t.closest('input,textarea,[contenteditable="true"]')) return;
+    e.preventDefault();
+  });
+})();
+</script>
+    
+
+<script>
+(function(){
+  if(!('wakeLock' in navigator)) return;
+  var lock = null;
+  async function acquire(){
+    try{
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', function(){ lock = null; });
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'visible' && !lock) acquire();
+  });
+  document.addEventListener('pointerdown', function(){ if(!lock) acquire(); }, { once:true });
+  acquire();
+})();
+</script>
+    
+
+<style id="mastercode-update-style">
+#mastercode-update{
+  position:fixed;
+  top:calc(44px + env(safe-area-inset-top, 0px));
+  left:50%;
+  transform:translate(-50%,-300%);
+  z-index:2147483100;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  max-width:calc(100% - 24px);
+  padding:7px 8px 7px 14px;
+  border-radius:999px;
+  background:rgba(17,19,25,.96);
+  border:1px solid rgba(232,184,76,.4);
+  box-shadow:0 8px 28px rgba(0,0,0,.4);
+  color:#f3d58f;
+  font:600 11px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  transition:transform .3s ease;
+}
+#mastercode-update.show{
+  transform:translate(-50%,0);
+}
+#mastercode-update button{
+  border:0;
+  border-radius:999px;
+  padding:7px 12px;
+  background:linear-gradient(135deg,#f5d88f,#e8b84c);
+  color:#17130a;
+  font:800 10px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:.05em;
+  cursor:pointer;
+}
+</style>
+<div id="mastercode-update">
+  <span>Nouvelle version disponible</span>
+  <button type="button" id="mastercode-update-btn">RECHARGER</button>
+</div>
+<script>
+(function(){
+  if(!('serviceWorker' in navigator)) return;
+  var el = document.getElementById('mastercode-update');
+  var btn = document.getElementById('mastercode-update-btn');
+  if(!el || !btn) return;
+  function beep(notes){
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      var ctx = window.__mcAudio || (window.__mcAudio = new AC());
+      if(ctx.state === 'suspended') ctx.resume().catch(function(){});
+      var t0 = ctx.currentTime + .01;
+      notes.forEach(function(freq, i){
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var t = t0 + i * .12;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(.08, t + .015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + .3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + .32);
+      });
+    }catch(e){}
+  }
+  document.addEventListener('pointerdown', function(){
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      var ctx = window.__mcAudio || (window.__mcAudio = new AC());
+      if(ctx.state === 'suspended') ctx.resume().catch(function(){});
+    }catch(e){}
+  }, { once:true });
+  var had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(had){
+      el.classList.add('show');
+      beep([523.25, 783.99]);
+    }
+    had = true;
+  });
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState !== 'visible') return;
+    navigator.serviceWorker.getRegistration().then(function(r){
+      if(r) r.update().catch(function(){});
+    }).catch(function(){});
+  });
+  btn.addEventListener('click', function(){ location.reload(); });
+})();
+</script>
+    
+
+<script>
+(function(){
+  if(!navigator.vibrate) return;
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('button,[role="button"],a,input[type="button"],input[type="submit"]') : null;
+    if(t) navigator.vibrate(8);
+  }, true);
+})();
+</script>
+    
+
+<script>
+(function(){
+  var DARK = '#1b2126';
+  var LIGHT = '#ffffff';
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function apply(){
+    var tag = document.querySelector('meta[name="theme-color"]');
+    if(!tag){
+      tag = document.createElement('meta');
+      tag.setAttribute('name', 'theme-color');
+      document.head.appendChild(tag);
+    }
+    tag.setAttribute('content', mq.matches ? DARK : LIGHT);
+  }
+  apply();
+  if(mq.addEventListener) mq.addEventListener('change', apply);
+})();
+</script>
+    
+
+<style id="mastercode-install-style">
+#mastercode-install{
+  position:fixed;
+  left:16px;
+  right:16px;
+  bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index:2147483000;
+  width:auto;
+  max-width:460px;
+  margin:0 auto;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+#mastercode-install[hidden],
+#mastercode-install-panel[hidden]{
+  display:none!important;
+}
+#mastercode-install-button{
+  width:100%;
+  min-height:54px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  padding:13px 20px;
+  border:1px solid rgba(255,224,155,.5);
+  border-radius:17px;
+  color:#17130a;
+  background:linear-gradient(135deg,#f5d88f 0%,#e8b84c 48%,#d6a23a 100%);
+  box-shadow:0 9px 30px rgba(0,0,0,.3),0 0 24px rgba(232,184,76,.16);
+  font-size:13px;
+  font-weight:850;
+  letter-spacing:.045em;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .15s ease,filter .15s ease;
+}
+#mastercode-install-button:active{
+  transform:scale(.98);
+  filter:brightness(.95);
+}
+#mastercode-install-button svg{
+  width:21px;
+  height:21px;
+  flex-shrink:0;
+}
+#mastercode-install-panel{
+  margin-bottom:10px;
+  padding:17px;
+  color:#f8fafc;
+  background:rgba(17,19,25,.97);
+  border:1px solid rgba(232,184,76,.3);
+  border-radius:18px;
+  box-shadow:0 14px 45px rgba(0,0,0,.48);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+}
+#mastercode-install-panel .mc-install-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:12px;
+  color:#f3d58f;
+  font-size:14px;
+  font-weight:850;
+}
+#mastercode-install-panel .mc-install-close{
+  width:30px;
+  height:30px;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:9px;
+  color:#cbd5e1;
+  background:rgba(255,255,255,.06);
+  font-size:19px;
+  cursor:pointer;
+}
+#mastercode-install-panel .mc-install-step{
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  margin-top:12px;
+  color:#cbd5e1;
+  font-size:12px;
+  line-height:1.55;
+}
+#mastercode-install-panel .mc-install-number{
+  width:25px;
+  height:25px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  border-radius:8px;
+  color:#e8b84c;
+  background:rgba(232,184,76,.12);
+  font-size:11px;
+  font-weight:900;
+}
+#mastercode-install-panel strong{
+  color:#fff;
+}
+#mastercode-install-panel .mc-install-note{
+  margin-top:13px;
+  padding-top:11px;
+  border-top:1px solid rgba(255,255,255,.08);
+  color:#94a3b8;
+  font-size:10px;
+  line-height:1.5;
+}
+@media(min-width:700px){
+  #mastercode-install{
+    bottom:24px;
+  }
+}
+</style>
+
+<div id="mastercode-install" hidden>
+  <div id="mastercode-install-panel" hidden>
+    <div class="mc-install-title">
+      <span>Installer sur votre téléphone</span>
+      <button type="button" class="mc-install-close" id="mastercode-install-close" aria-label="Fermer">×</button>
+    </div>
+    <div class="mc-install-step">
+      <span class="mc-install-number">1</span>
+      <span>Appuyez sur le bouton <strong>Partager</strong> de Safari.</span>
+    </div>
+    <div class="mc-install-step">
+      <span class="mc-install-number">2</span>
+      <span>Faites défiler les options et choisissez <strong>Sur l’écran d’accueil</strong>.</span>
+    </div>
+    <div class="mc-install-step">
+      <span class="mc-install-number">3</span>
+      <span>Appuyez sur <strong>Ajouter</strong> pour installer l’application.</span>
+    </div>
+    <div class="mc-install-note">L’application sera accessible directement depuis l’écran d’accueil de votre iPhone.</div>
+  </div>
+
+  <button type="button" id="mastercode-install-button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="4" y="3" width="16" height="18" rx="3"/>
+      <path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/>
+    </svg>
+    <span>INSTALLER L’APPLICATION</span>
+  </button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const root = document.getElementById('mastercode-install');
+  const button = document.getElementById('mastercode-install-button');
+  const panel = document.getElementById('mastercode-install-panel');
+  const close = document.getElementById('mastercode-install-close');
+
+  if(!root || !button || !panel) return;
+
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+
+  if(standalone) return;
+
+  const ua = navigator.userAgent || '';
+  const isIOS = /iphone|ipad|ipod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  let deferredPrompt = null;
+
+  if(isIOS){
+    root.hidden = false;
+  }
+
+  window.addEventListener('beforeinstallprompt', function(event){
+    event.preventDefault();
+    deferredPrompt = event;
+    root.hidden = false;
+    panel.hidden = true;
+  });
+
+  button.addEventListener('click', async function(){
+    if(deferredPrompt){
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+
+      try{
+        await promptEvent.prompt();
+        const result = await promptEvent.userChoice;
+
+        if(result && result.outcome === 'accepted'){
+          root.hidden = true;
+          panel.hidden = true;
+        }
+      }catch(error){
+        console.error('Installation PWA:', error);
+      }
+      return;
+    }
+
+    if(isIOS){
+      panel.hidden = !panel.hidden;
+    }
+  });
+
+  if(close){
+    close.addEventListener('click', function(){
+      panel.hidden = true;
+    });
+  }
+
+  window.addEventListener('appinstalled', function(){
+    root.hidden = true;
+    panel.hidden = true;
+    deferredPrompt = null;
+  });
+})();
+</script>
+    
+</body>
+</html>
